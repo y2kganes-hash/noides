@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Test de Reacción y CPS — Versión Extendida</title>
+<style>
+  :root{
+    --bg:#0b1020;--panel:#121a2b;--ink:#e8f1ff;--muted:#9fb0d0;
+    --ok:#2bd97f;--wait:#ff6170;--accent:#8fb3ff;--warn:#ffd66b;
+    --elite:#2bd97f;--good:#6ae6ff;--avg:#ffd66b;--slow:#ff8a8a;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:radial-gradient(1200px 800px at 20% -10%,#14203a 0%,#0b1020 60%);color:var(--ink);font-family:Inter,system-ui,Segoe UI,Roboto,Arial,sans-serif;}
+  header{padding:14px 18px;border-bottom:1px solid rgba(255,255,255,.08);backdrop-filter:blur(6px);display:flex;gap:12px;align-items:center}
+  h1{font-size:20px;margin:0}
+  main{max-width:1150px;margin:28px auto;padding:0 16px;display:grid;grid-template-columns:1fr;gap:16px}
+  @media(min-width:980px){main{grid-template-columns:1fr 1fr}}
+  .card{background:var(--panel);border:1px solid rgba(255,255,255,.08);border-radius:16px;box-shadow:0 10px 30px rgba(0,0,0,.35);overflow:hidden}
+  .card header{border:0;background:linear-gradient(180deg,rgba(255,255,255,.04),transparent);display:flex;align-items:center;gap:10px}
+  .card h2{font-size:18px;margin:0}
+  .content{padding:16px}
+  .pill{display:inline-flex;align-items:center;gap:.4rem;padding:.35rem .6rem;border-radius:999px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.08);color:var(--ink)}
+  .btn{cursor:pointer;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);color:var(--ink);padding:10px 14px;border-radius:12px}
+  .btn:hover{background:rgba(255,255,255,.12)}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .grow{flex:1}
+  .panel-click{user-select:none;-webkit-user-select:none;display:flex;align-items:center;justify-content:center;border-radius:14px;border:1px dashed rgba(255,255,255,.16);min-height:260px;transition:transform .08s ease, background .2s ease}
+  .panel-click b{font-size:22px}
+  .muted{color:var(--muted)}
+  .stat{font-variant-numeric:tabular-nums}
+  .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .grid .box{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:10px}
+  .small{font-size:12px;color:var(--muted)}
+  .log{max-height:160px;overflow:auto;font-variant-numeric:tabular-nums;background:rgba(0,0,0,.2);border-radius:10px;padding:8px;border:1px solid rgba(255,255,255,.08)}
+  .chart{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:10px}
+  .bar{height:26px;border-radius:8px;display:flex;align-items:center;gap:8px;padding:0 8px;color:#001016;font-weight:600}
+  .bar + .bar{margin-top:6px}
+  .bar .label{color:#001016;opacity:.8}
+  .legend{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+  .legend .key{display:flex;align-items:center;gap:6px}
+  .dot{width:12px;height:12px;border-radius:3px}
+  .elite{background:var(--elite)} .good{background:var(--good)} .avg{background:var(--avg)} .slow{background:var(--slow)}
+  .range-table{width:100%;border-collapse:collapse;border:1px solid rgba(255,255,255,.1);border-radius:12px;overflow:hidden}
+  .range-table th,.range-table td{padding:8px 10px;border-bottom:1px solid rgba(255,255,255,.08);text-align:left;font-variant-numeric:tabular-nums}
+  .range-table tr:last-child td{border-bottom:0}
+</style>
+</head>
+<body>
+  <header>
+    <h1>🧪 Test de Reacción y ⚡ CPS — Versión Extendida</h1>
+    <span class="pill">Sugerencia: pantalla completa para más precisión</span>
+  </header>
+
+  <main>
+    <!-- REACTION TEST -->
+    <section class="card" id="reactionCard">
+      <header>
+        <h2>🎯 Tiempo de Reacción</h2>
+      </header>
+      <div class="content">
+        <div class="row" style="margin-bottom:10px">
+          <button class="btn" id="reacStart">Iniciar intento</button>
+          <button class="btn" id="reacReset">Reiniciar sesión</button>
+          <span class="pill">Intentos restantes: <b class="stat" id="reacLeft">5</b></span>
+          <span class="pill">Mejor de la sesión: <b class="stat" id="reacBest">—</b></span>
+          <span class="pill">Promedio sesión: <b class="stat" id="reacAvg">—</b></span>
+          <span class="pill">Mejor histórico (este navegador): <b class="stat" id="reacPB">—</b></span>
+        </div>
+
+        <div id="reacPanel" class="panel-click" style="background:#1b263b">
+          <b id="reacText" class="muted">Pulsa “Iniciar intento”. Espera el <u>verde</u> y ¡haz click!</b>
+        </div>
+
+        <div class="row" style="margin-top:14px">
+          <div class="grow">
+            <div class="chart" id="reacChart"></div>
+            <div class="legend">
+              <div class="key"><span class="dot elite"></span><span class="small">Élite &lt; 150 ms</span></div>
+              <div class="key"><span class="dot good"></span><span class="small">Muy bueno 150–200 ms</span></div>
+              <div class="key"><span class="dot avg"></span><span class="small">Promedio 200–250 ms</span></div>
+              <div class="key"><span class="dot slow"></span><span class="small">Lento &gt; 250 ms</span></div>
+            </div>
+          </div>
+          <div style="flex:1;min-width:260px">
+            <table class="range-table">
+              <thead><tr><th>Rango</th><th>Umbral</th><th>Comentario</th></tr></thead>
+              <tbody>
+                <tr><td>Élite</td><td>&lt; 150 ms</td><td>Reflejos top (e-sports)</td></tr>
+                <tr><td>Muy bueno</td><td>150–200 ms</td><td>Por encima de la media</td></tr>
+                <tr><td>Promedio</td><td>200–250 ms</td><td>Dentro de lo normal</td></tr>
+                <tr><td>Lento</td><td>&gt; 250 ms</td><td>Mejora con práctica</td></tr>
+              </tbody>
+            </table>
+            <div class="log" id="reacLog" style="margin-top:10px"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- CPS TEST -->
+    <section class="card" id="cpsCard">
+      <header>
+        <h2>⚡ Clicks por Segundo (CPS)</h2>
+      </header>
+      <div class="content">
+        <div class="row" style="margin-bottom:10px">
+          <span>Duración:</span>
+          <button class="btn durBtn" data-dur="1">1s</button>
+          <button class="btn durBtn" data-dur="5">5s</button>
+          <button class="btn durBtn" data-dur="10">10s</button>
+          <span class="pill">CPS: <b class="stat" id="cpsNow">0.00</b></span>
+          <span class="pill">Clicks: <b class="stat" id="cpsClicks">0</b></span>
+          <span class="pill">Mejor sesión: <b class="stat" id="cpsBest">—</b></span>
+        </div>
+        <div id="cpsPanel" class="panel-click" style="background:#131a2b">
+          <b id="cpsText" class="muted">Haz click aquí para empezar. Se detiene automáticamente al terminar el tiempo.</b>
+        </div>
+      </div>
+    </section>
+  </main>
+
+<script>
+(function(){
+  // ===== Utilidades =====
+  const $ = s=>document.querySelector(s);
+  const $$ = s=>document.querySelectorAll(s);
+  const fmt2 = n=> (Math.round(n*100)/100).toFixed(2);
+  const ms = n=> `${Math.round(n)} ms`;
+
+  // Clasificación por tiempo
+  function grade(t){
+    if(t<150) return {name:'elite', label:'Élite', color:'var(--elite)'};
+    if(t<200) return {name:'good',  label:'Muy bueno', color:'var(--good)'};
+    if(t<250) return {name:'avg',   label:'Promedio', color:'var(--avg)'};
+    return {name:'slow', label:'Lento', color:'var(--slow)'};
+  }
+
+  // ===== Reaction Test =====
+  const reac = {
+    state:'idle', // idle | waiting | ready | locked
+    trials:5,
+    times:[],
+    best:null,
+    startAt:0,
+    timer:null,
+    // elementos
+    panel:$('#reacPanel'),
+    text:$('#reacText'),
+    left:$('#reacLeft'),
+    bestEl:$('#reacBest'),
+    avgEl:$('#reacAvg'),
+    pbEl:$('#reacPB'),
+    log:$('#reacLog'),
+    chart:$('#reacChart'),
+  };
+
+  const PB_KEY='reaction_pb_ms';
+
+  // Estado visual
+  function setReacState(state){
+    reac.state = state;
+    if(state==='idle'){
+      reac.panel.style.background = '#1b263b';
+      reac.text.innerHTML = 'Pulsa “Iniciar intento”. Espera el <u>verde</u> y ¡haz click!';
+      reac.panel.style.transform = 'none';
+    }
+    if(state==='waiting'){
+      reac.panel.style.background = 'linear-gradient(0deg, #2b3348, #2b3348)';
+      reac.text.innerHTML = '¡No hagas click! Espera al <b style="color:var(--ok)">VERDE</b>…';
+    }
+    if(state==='ready'){
+      reac.panel.style.background = 'linear-gradient(0deg, var(--ok), #23c072)';
+      reac.text.textContent = '¡CLICK YA!';
+      reac.panel.style.transform = 'scale(1.01)';
+    }
+    if(state==='locked'){
+      reac.panel.style.background = 'linear-gradient(0deg, var(--wait), #ff4d61)';
+      reac.text.textContent = '¡Muy pronto! Reinicia el intento';
+      reac.panel.style.transform = 'none';
+    }
+  }
+
+  function updateReacStats(){
+    // sesión
+    const avg = reac.times.length ? reac.times.reduce((a,b)=>a+b,0)/reac.times.length : null;
+    const best = reac.times.length ? Math.min(...reac.times) : null;
+    reac.best = best;
+
+    reac.bestEl.textContent = best ? ms(best) : '—';
+    reac.avgEl.textContent = avg ? ms(avg) : '—';
+    reac.left.textContent = reac.trials;
+
+    // PB local
+    const oldPB = localStorage.getItem(PB_KEY);
+    let pb = oldPB ? parseFloat(oldPB) : null;
+    if(best!==null && (pb===null || best<pb)){ pb = best; localStorage.setItem(PB_KEY, String(best)); }
+    reac.pbEl.textContent = pb!==null ? ms(pb) : '—';
+
+    // log
+    const rows = reac.times.map((t,i)=>{
+      const g = grade(t);
+      return `Intento ${i+1}: <b>${ms(t)}</b> <span class="small" style="color:${g.color}">(${g.label})</span>`;
+    }).join('<br>');
+    reac.log.innerHTML = rows || '<span class="muted">Sin resultados aún.</span>';
+
+    // gráfico
+    drawReacChart();
+  }
+
+  function drawReacChart(){
+    const maxW = reac.chart.clientWidth || 420;
+    const maxMs = 350; // clipea a 350ms para visual (barras más comparables)
+    reac.chart.innerHTML = '';
+    reac.times.forEach((t, i)=>{
+      const g = grade(t);
+      const w = Math.max(6, Math.min(1, t/maxMs) * maxW);
+      const wrap = document.createElement('div');
+      wrap.className = 'bar';
+      wrap.style.background = g.color;
+      wrap.style.width = Math.round(w)+'px';
+      wrap.innerHTML = `<span class="label">#${i+1}</span> <span>${ms(t)}</span>`;
+      reac.chart.appendChild(wrap);
+    });
+    if(reac.times.length===0){
+      const hint = document.createElement('div');
+      hint.className='small muted';
+      hint.textContent='El historial aparecerá aquí cuando completes intentos.';
+      reac.chart.appendChild(hint);
+    }
+  }
+
+  function startReac(){
+    if(reac.trials<=0){
+      reac.text.textContent = 'Sesión completa. Pulsa “Reiniciar sesión”.';
+      return;
+    }
+    setReacState('waiting');
+    const delay = 800 + Math.random()*1800; // 0.8–2.6s
+    clearTimeout(reac.timer);
+    reac.timer = setTimeout(()=>{
+      setReacState('ready');
+      reac.startAt = performance.now();
+    }, delay);
+  }
+
+  function clickReac(){
+    if(reac.state==='waiting'){
+      clearTimeout(reac.timer);
+      setReacState('locked');
+      return;
+    }
+    if(reac.state==='ready'){
+      const t = performance.now() - reac.startAt;
+      reac.times.push(t);
+      reac.trials -= 1;
+      setReacState('idle');
+      updateReacStats();
+      // pequeño feedback
+      reac.panel.style.transform = 'scale(0.995)';
+      setTimeout(()=>reac.panel.style.transform='none', 60);
+      return;
+    }
+  }
+
+  function resetReac(){
+    clearTimeout(reac.timer);
+    Object.assign(reac,{state:'idle',trials:5,times:[],best:null,startAt:0});
+    setReacState('idle');
+    updateReacStats();
+  }
+
+  $('#reacStart').addEventListener('click', startReac);
+  $('#reacReset').addEventListener('click', resetReac);
+  $('#reacPanel').addEventListener('pointerdown', clickReac);
+
+  // ===== CPS Test =====
+  const cps = {
+    duration:5,
+    running:false,
+    clicks:0,
+    startAt:0,
+    timer:null,
+    panel:$('#cpsPanel'),
+    text:$('#cpsText'),
+    nowEl:$('#cpsNow'),
+    clicksEl:$('#cpsClicks'),
+    bestEl:$('#cpsBest'),
+    best:null
+  };
+
+  function setDuration(d){ cps.duration = d; $$('.durBtn').forEach(b=>b.classList.remove('active')); }
+  $$('.durBtn').forEach(btn=>{
+    btn.addEventListener('click', ()=>{ setDuration(parseInt(btn.dataset.dur,10)); btn.classList.add('active'); })
+  });
+
+  function startCps(){
+    cps.running = true; cps.clicks = 0; cps.startAt = performance.now();
+    cps.text.textContent = '¡Dale click lo más rápido posible!';
+    cps.panel.style.background = 'linear-gradient(0deg, #243250, #1b2944)';
+    clearTimeout(cps.timer);
+    cps.timer = setTimeout(endCps, cps.duration*1000);
+  }
+  function endCps(){
+    cps.running = false;
+    const elapsed = (performance.now() - cps.startAt)/1000;
+    const val = cps.clicks / elapsed;
+    if(cps.best===null || val>cps.best) cps.best = val;
+    cps.bestEl.textContent = fmt2(cps.best);
+    cps.text.textContent = `Tiempo terminado: ${fmt2(val)} CPS`;
+    cps.panel.style.background = 'linear-gradient(0deg, #1f2a40, #161f33)';
+  }
+  function clickCps(){
+    if(!cps.running){ startCps(); }
+    cps.clicks++;
+    const elapsed = (performance.now() - cps.startAt)/1000;
+    const val = cps.clicks / Math.max(0.001, elapsed);
+    cps.nowEl.textContent = fmt2(val);
+    cps.clicksEl.textContent = cps.clicks;
+    cps.panel.style.transform = 'scale(0.995)';
+    setTimeout(()=> cps.panel.style.transform='scale(1)', 40);
+  }
+  $('#cpsPanel').addEventListener('pointerdown', clickCps);
+
+  // ===== Inicio =====
+  setReacState('idle');
+  updateReacStats();
+})();
+</script>
+</body>
+</html>
